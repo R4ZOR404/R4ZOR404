@@ -1,7 +1,7 @@
 <div align="center">
 
-<a href="https://github.com/Razor404">
-  <img src="./assets/profile-banner.svg" alt="$RAZOR404 Profile Banner" width="100%" />
+<a href="https://github.com/R4ZOR404">
+  <img src="./assets/profile-banner.svg" alt="$R4ZOR404 Profile Banner" width="100%" />
 </a>
 
 <br/>
@@ -24,7 +24,9 @@
 
 | PROJECT | TECHNOLOGY | STARS | STATUS | DESCRIPTION |
 | :--- | :---: | :---: | :---: | :--- |
-| [**`[your-featured-repo]`**](https://github.com/Razor404?tab=repositories) | `—` | `★ 0` | ![IN DEVELOPMENT](./assets/badges/in-dev.svg) | No public repositories detected yet for `@Razor404`. Push a repo or run the GitHub Action to populate holdings automatically. |
+| [**`R4ZOR404`**](https://github.com/R4ZOR404/R4ZOR404) | `Other` | `★ 0` | ![ACTIVE](./assets/badges/active.svg) | profil |
+| [**`login`**](https://github.com/R4ZOR404/login) | `Other` | `★ 0` | ![IN DEVELOPMENT](./assets/badges/in-dev.svg) | No description provided. |
+| [**`VELTRIX-TRADING`**](https://github.com/R4ZOR404/VELTRIX-TRADING) | `Python` | `★ 0` | ![IN DEVELOPMENT](./assets/badges/in-dev.svg) | No description provided. |
 
 <br/>
 
@@ -41,15 +43,15 @@
 ### `▲ CONNECT WITH ME`
 
 <p align="center">
-  <a href="https://github.com/Razor404"><img src="./assets/social/github.svg" alt="GitHub" height="36" /></a>
+  <a href="https://github.com/R4ZOR404"><img src="./assets/social/github.svg" alt="GitHub" height="36" /></a>
   <a href="mailto:r4zor.404@gmail.com"><img src="./assets/social/email.svg" alt="Email" height="36" /></a>
   <a href="https://linkedin.com/in/your-username"><img src="./assets/social/linkedin.svg" alt="LinkedIn" height="36" /></a>
   <a href="https://your-portfolio.dev"><img src="./assets/social/portfolio.svg" alt="Portfolio" height="36" /></a>
-  <a href="https://x.com/your-username"><img src="./assets/social/x.svg" alt="X / Social" height="36" /></a>
+  <a href="https://x.com/R4Z0R404"><img src="./assets/social/x.svg" alt="X / Social" height="36" /></a>
 </p>
 
 <br/>
 
-<sub>Auto-updated via <a href="./.github/workflows/update-dashboard.yml">GitHub Actions</a> · Data sourced live from GitHub for <strong>@Razor404</strong></sub>
+<sub>Auto-updated via <a href="./.github/workflows/update-dashboard.yml">GitHub Actions</a> · Data sourced live from GitHub for <strong>@R4ZOR404</strong></sub>
 
 </div>
