@@ -10,57 +10,56 @@ import json
 import math
 import os
 import re
-import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS_DIR = ROOT / "assets"
-SOCIAL_DIR = ASSETS_DIR / "social"
-BADGES_DIR = ASSETS_DIR / "badges"
 CONFIG_PATH = ROOT / "config.json"
 
 THEME = {
     "bg": "#0D1117",
-    "bg_deep": "#0B0F14",
-    "card": "#111820",
-    "card_inner": "#0D1117",
-    "border": "#252D38",
-    "grid": "#1B232E",
+    "card": "#0B0F14",
+    "card_border": "#1E2631",
+    "divider": "#18202B",
+    "grid": "#18202A",
     "green": "#2ECC71",
     "red": "#FF5252",
     "blue": "#3182CE",
     "yellow": "#F1D75B",
     "purple": "#A371F7",
-    "text": "#E6EDF3",
+    "orange": "#E34F26",
+    "slate_blue": "#7C93C3",
+    "text": "#FFFFFF",
+    "text_soft": "#C9D1D9",
     "muted": "#8B949E",
-    "dim": "#586069",
-    "volume": "#384352",
+    "dim": "#6E7681",
+    "volume": "#3D4654",
+    "track": "#27303D",
 }
 
 LEVEL_COLORS = {
-    0: "#161B22",
+    0: "#171D26",
     1: "#0E4429",
     2: "#006D32",
     3: "#26A641",
     4: "#39D353",
 }
 
-LANG_COLORS = {
-    "TypeScript": "#3182CE",
-    "JavaScript": "#F1D75B",
-    "Python": "#2ECC71",
-    "Vue": "#41B883",
-    "HTML": "#FF5252",
-    "CSS": "#563D7C",
-    "Go": "#00ADD8",
-    "Rust": "#DEA584",
-    "Java": "#B07219",
-    "C#": "#178600",
-    "C++": "#F34B7D",
-    "Shell": "#89E051",
-    "Markdown": "#6B8EBF",
+LANG_META = {
+    "TypeScript": ("TS", "#3182CE", "#FFFFFF"),
+    "JavaScript": ("JS", "#F1D75B", "#0D1117"),
+    "Python": ("PY", "#3572A5", "#F1D75B"),
+    "Vue": ("V", "#41B883", "#0D1117"),
+    "HTML": ("H5", "#E34F26", "#FFFFFF"),
+    "CSS": ("CSS", "#2ECC71", "#0D1117"),
+    "Markdown": ("MD", "#7C93C3", "#0D1117"),
+    "Dockerfile": ("DK", "#2496ED", "#FFFFFF"),
+    "Go": ("GO", "#00ADD8", "#0D1117"),
+    "Rust": ("RS", "#DEA584", "#0D1117"),
+    "Shell": ("SH", "#89E051", "#0D1117"),
+    "Other": ("GH", "#30363D", "#C9D1D9"),
 }
 
 FONT_SANS = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
@@ -99,6 +98,26 @@ def wrap_lines(text: str, max_chars: int, max_lines: int = 2) -> list[str]:
     return lines
 
 
+def format_compact(num: int) -> str:
+    """Format counts compactly like 2.3K, 50K, or 343."""
+    if num >= 1000:
+        val = num / 1000.0
+        return f"{val:.0f}K" if val >= 10 or float(f"{val:.1f}").is_integer() else f"{val:.1f}K"
+    return str(num)
+
+
+def lang_badge_svg(lang: str, x: float, y: float, size: float = 18.0) -> str:
+    """Render a crisp rounded square language badge icon."""
+    code, bg, fg = LANG_META.get(lang, (lang[:2].upper() or "GH", "#30363D", "#E6EDF3"))
+    fs = 8.0 if len(code) <= 2 else 6.5
+    rx = round(size * 0.22, 1)
+    return (
+        f'<rect x="{x:.1f}" y="{y:.1f}" width="{size:.1f}" height="{size:.1f}" rx="{rx}" fill="{bg}"/>'
+        f'<text x="{x + size / 2:.1f}" y="{y + size * 0.68:.1f}" text-anchor="middle" fill="{fg}" '
+        f'font-family="{FONT_MONO}" font-size="{fs}" font-weight="800">{esc(code)}</text>'
+    )
+
+
 def load_config() -> dict[str, Any]:
     """Load user-customizable dashboard metadata from config.json."""
     with CONFIG_PATH.open("r", encoding="utf-8") as fh:
@@ -107,7 +126,7 @@ def load_config() -> dict[str, Any]:
 
 def http_get_json(url: str, token: str | None = None) -> Any:
     """Fetch JSON via HTTP GET with optional Bearer token."""
-    headers = {"User-Agent": "Razor404-Stock-Dashboard"}
+    headers = {"User-Agent": "R4ZOR404-Stock-Dashboard"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)
@@ -122,7 +141,7 @@ def http_post_graphql(query: str, variables: dict[str, Any], token: str) -> Any:
         "https://api.github.com/graphql",
         data=payload,
         headers={
-            "User-Agent": "Razor404-Stock-Dashboard",
+            "User-Agent": "R4ZOR404-Stock-Dashboard",
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
         },
@@ -133,7 +152,7 @@ def http_post_graphql(query: str, variables: dict[str, Any], token: str) -> Any:
 
 
 def fetch_github_graphql(username: str, token: str) -> dict[str, Any] | None:
-    """Fetch rich user profile, contributions, and repositories via GraphQL."""
+    """Fetch user profile, contributions, and repositories via GraphQL."""
     query = """
     query($login: String!) {
       user(login: $login) {
@@ -154,6 +173,7 @@ def fetch_github_graphql(username: str, token: str) -> dict[str, Any] | None:
             url
             stargazerCount
             forkCount
+            diskUsage
             pushedAt
             isArchived
             primaryLanguage { name color }
@@ -233,7 +253,6 @@ def compute_streaks(days: list[dict[str, Any]]) -> tuple[int, int]:
         else:
             running = 0
 
-    # Current streak checks from the most recent day (allowing today to be 0 if yesterday was active)
     current = 0
     idx = len(days) - 1
     if idx >= 0 and days[idx]["count"] == 0 and days[idx]["level"] == 0:
@@ -258,16 +277,15 @@ def collect_github_data(username: str) -> dict[str, Any]:
             "FOURTH_QUARTILE": 4,
         }
         cal = gql_user["contributionsCollection"]["contributionCalendar"]
-        days = []
-        for week in cal["weeks"]:
-            for d in week["contributionDays"]:
-                days.append(
-                    {
-                        "date": d["date"],
-                        "count": int(d["contributionCount"]),
-                        "level": level_map.get(d["contributionLevel"], 0),
-                    }
-                )
+        days = [
+            {
+                "date": d["date"],
+                "count": int(d["contributionCount"]),
+                "level": level_map.get(d["contributionLevel"], 0),
+            }
+            for week in cal["weeks"]
+            for d in week["contributionDays"]
+        ]
         days.sort(key=lambda x: x["date"])
 
         repos = []
@@ -276,13 +294,15 @@ def collect_github_data(username: str) -> dict[str, Any]:
         for node in gql_user["repositories"]["nodes"]:
             total_stars += int(node["stargazerCount"])
             primary_lang = (node.get("primaryLanguage") or {}).get("name") or "Other"
+            repo_bytes = sum(int(edge["size"]) for edge in node["languages"]["edges"])
             repos.append(
                 {
                     "name": node["name"],
-                    "description": node["description"] or "No description provided.",
+                    "description": node["description"] or "",
                     "url": node["url"],
                     "stars": int(node["stargazerCount"]),
                     "forks": int(node["forkCount"]),
+                    "size_kb": int(node.get("diskUsage") or round(repo_bytes / 1024)),
                     "language": primary_lang,
                     "pushed_at": node["pushedAt"],
                     "archived": bool(node["isArchived"]),
@@ -298,6 +318,7 @@ def collect_github_data(username: str) -> dict[str, Any]:
             "name": gql_user.get("name"),
             "bio": gql_user.get("bio"),
             "location": gql_user.get("location"),
+            "company": gql_user.get("company"),
             "blog": gql_user.get("websiteUrl"),
             "avatar_url": gql_user.get("avatarUrl"),
             "html_url": gql_user.get("url"),
@@ -312,12 +333,12 @@ def collect_github_data(username: str) -> dict[str, Any]:
             "longest_streak": long_streak,
         }
 
-    # Unauthenticated / offline fallback
     user_json: dict[str, Any] = {
         "login": username,
         "name": None,
         "bio": None,
         "location": None,
+        "company": None,
         "blog": None,
         "avatar_url": None,
         "html_url": f"https://github.com/{username}",
@@ -338,10 +359,11 @@ def collect_github_data(username: str) -> dict[str, Any]:
             repos.append(
                 {
                     "name": r["name"],
-                    "description": r.get("description") or "No description provided.",
+                    "description": r.get("description") or "",
                     "url": r["html_url"],
                     "stars": int(r.get("stargazers_count", 0)),
                     "forks": int(r.get("forks_count", 0)),
+                    "size_kb": int(r.get("size", 0)),
                     "language": r.get("language") or "Other",
                     "pushed_at": r.get("pushed_at"),
                     "archived": bool(r.get("archived", False)),
@@ -359,7 +381,6 @@ def collect_github_data(username: str) -> dict[str, Any]:
 
     days: list[dict[str, Any]] = []
     total_contributions = 0
-    local_contrib = ROOT / "contrib_raw.html"
     try:
         req = urllib.request.Request(
             f"https://github.com/users/{username}/contributions",
@@ -368,10 +389,7 @@ def collect_github_data(username: str) -> dict[str, Any]:
         raw_html = urllib.request.urlopen(req, timeout=15).read().decode("utf-8")
         total_contributions, days = parse_public_contributions_html(raw_html)
     except Exception:
-        if local_contrib.exists():
-            total_contributions, days = parse_public_contributions_html(
-                local_contrib.read_text(encoding="utf-8")
-            )
+        pass
 
     if not days:
         today = dt.date.today()
@@ -388,6 +406,7 @@ def collect_github_data(username: str) -> dict[str, Any]:
         "name": user_json.get("name"),
         "bio": user_json.get("bio"),
         "location": user_json.get("location"),
+        "company": user_json.get("company"),
         "blog": user_json.get("blog"),
         "avatar_url": user_json.get("avatar_url"),
         "html_url": user_json.get("html_url") or f"https://github.com/{username}",
@@ -434,7 +453,6 @@ def build_weekly_candles(days: list[dict[str, Any]]) -> dict[str, Any]:
         ]
         padded = prefix + padded
 
-    # Group into 7-day weeks ending at the most recent day
     tail = padded[-30 * 7 :]
     weekly_totals: list[int] = []
     weekly_peaks: list[int] = []
@@ -444,7 +462,6 @@ def build_weekly_candles(days: list[dict[str, Any]]) -> dict[str, Any]:
             weekly_totals.append(sum(d["count"] for d in chunk))
             weekly_peaks.append(max(d["count"] for d in chunk))
 
-    # Keep 30 weeks so we can compute a 4-week rolling index for the last 26 weeks
     while len(weekly_totals) < 30:
         weekly_totals.insert(0, 0)
         weekly_peaks.insert(0, 0)
@@ -486,161 +503,82 @@ def build_weekly_candles(days: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def build_profile_banner_svg(
+def is_repo_active(repo: dict[str, Any]) -> bool:
+    """Return True if repository has recent activity within 45 days."""
+    if repo.get("archived"):
+        return False
+    pushed_at = repo.get("pushed_at")
+    if not pushed_at:
+        return False
+    try:
+        pushed_dt = dt.datetime.fromisoformat(pushed_at.replace("Z", "+00:00"))
+        return (dt.datetime.now(dt.timezone.utc) - pushed_dt).days <= 45
+    except ValueError:
+        return False
+
+
+def build_hero_ticker_svg(
     cfg: dict[str, Any], gh: dict[str, Any], market: dict[str, Any], avatar_uri: str
 ) -> str:
-    """Render Section A: Stock Profile / Terminal Header SVG (900x208)."""
+    """Render Image 1 Top Hero: Header + 26W Candlestick + Volume + Ticker Tape (900x474)."""
     ticker = cfg.get("ticker_symbol") or f"${gh['username'].upper()}"
     display_name = gh.get("name") or cfg.get("display_name") or gh["username"]
-    role = cfg.get("role") or "[Your Developer Role]"
-    location = gh.get("location") or cfg.get("location") or "[Your City, Country]"
-    status = (cfg.get("status") or "BUILDING").upper()
-    sector = (cfg.get("sector_badge") or "SOFTWARE ENGINEERING").upper()
-    headline = cfg.get("headline") or gh.get("bio") or "Building reliable software and developer tools."
+    top_lang = (
+        sorted(gh["lang_bytes"].items(), key=lambda x: x[1], reverse=True)[0][0]
+        if gh["lang_bytes"]
+        else "Python"
+    )
+    sector_label = f"SECTOR · {top_lang.upper()}"
+    sector_x = 84 + len(ticker) * 19.5 + 18
+    sector_w = max(144, len(sector_label) * 7.2 + 44)
 
-    price_val = f"{market['last_30_days']:,.2f}"
+    price_val = f"${market['last_30_days']:,.2f}"
     pct = market["pct_change"]
     if pct > 0:
-        delta_text = f"▲ +{pct:.1f}% · 4 weeks"
+        delta_text = f"▲ {pct:.1f}% · 4 weeks"
         delta_color = THEME["green"]
     elif pct < 0:
-        delta_text = f"▼ {pct:.1f}% · 4 weeks"
+        delta_text = f"▼ {abs(pct):.1f}% · 4 weeks"
         delta_color = THEME["red"]
     else:
         delta_text = "— 0.0% · 4 weeks"
         delta_color = THEME["muted"]
 
-    specs = ["TypeScript", "Python", "Node.js", "REST APIs", "Git"]
-    if gh["lang_bytes"]:
-        top_langs = sorted(gh["lang_bytes"].items(), key=lambda x: x[1], reverse=True)[:5]
-        specs = [lang for lang, _ in top_langs]
-
-    spec_pills = []
-    sx = 126
-    for spec in specs:
-        pw = max(62, len(spec) * 7 + 20)
-        if sx + pw > 690:
-            break
-        spec_pills.append(
-            f'<rect x="{sx}" y="158" width="{pw}" height="22" rx="6" fill="#151D28" stroke="#252D38" stroke-width="1"/>'
-            f'<text x="{sx + pw / 2:.1f}" y="173" text-anchor="middle" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10.5">{esc(spec)}</text>'
-        )
-        sx += pw + 8
-
     avatar_markup = (
-        f'<image href="{avatar_uri}" x="28" y="60" width="78" height="78" clip-path="url(#avatarClip)" preserveAspectRatio="xMidYMid slice"/>'
+        f'<image href="{avatar_uri}" x="24" y="22" width="46" height="46" clip-path="url(#heroAvatar)" preserveAspectRatio="xMidYMid slice"/>'
         if avatar_uri
-        else f'<rect x="28" y="60" width="78" height="78" rx="39" fill="#162233"/>'
-             f'<text x="67" y="106" text-anchor="middle" fill="{THEME["text"]}" font-family="{FONT_MONO}" font-size="22" font-weight="700">{esc(gh["username"][:2].upper())}</text>'
+        else f'<circle cx="47" cy="45" r="23" fill="#162233"/>'
     )
 
-    sector_w = max(140, len(sector) * 6.5 + 56)
-    sector_x = 126 + len(ticker) * 15 + 16
-    status_x = sector_x + sector_w + 10
-    status_w = max(92, len(status) * 7 + 34)
-
-    subtitle_line = wrap_lines(f"{display_name}  ·  {role}  ·  {location}", max_chars=58, max_lines=1)[0]
-    headline_line = wrap_lines(headline, max_chars=56, max_lines=1)[0]
-
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 208" width="100%" role="img" aria-label="{esc(ticker)} Stock Profile Header">
-  <defs>
-    <clipPath id="avatarClip">
-      <circle cx="67" cy="99" r="39"/>
-    </clipPath>
-    <filter id="greenGlow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="2.5" result="blur"/>
-      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
-    <style>
-      @keyframes pulseDot {{
-        0%, 100% {{ opacity: 1; }}
-        50% {{ opacity: 0.35; }}
-      }}
-      @keyframes blinkCursor {{
-        0%, 49% {{ opacity: 1; }}
-        50%, 100% {{ opacity: 0; }}
-      }}
-      .pulse {{ animation: pulseDot 2.2s ease-in-out infinite; }}
-      .cursor {{ animation: blinkCursor 1.1s steps(1, end) infinite; }}
-    </style>
-  </defs>
-
-  <rect x="1" y="1" width="898" height="206" rx="14" fill="{THEME["bg"]}" stroke="{THEME["border"]}" stroke-width="1.2"/>
-  <path d="M1 15 A14 14 0 0 1 15 1 H885 A14 14 0 0 1 899 15 V36 H1 Z" fill="{THEME["card"]}"/>
-  <line x1="1" y1="36" x2="899" y2="36" stroke="{THEME["border"]}" stroke-width="1"/>
-
-  <circle cx="22" cy="18.5" r="5" fill="#FF5F56"/>
-  <circle cx="40" cy="18.5" r="5" fill="#FFBD2E"/>
-  <circle cx="58" cy="18.5" r="5" fill="#27C93F"/>
-  <text x="450" y="22" text-anchor="middle" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="11" letter-spacing="1">GITHUB TRADING TERMINAL  ·  @{esc(gh["username"].upper())}  ·  PROFILE OVERVIEW</text>
-  <circle cx="826" cy="18.5" r="4" fill="{THEME["green"]}" filter="url(#greenGlow)" class="pulse"/>
-  <text x="838" y="22" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="10.5" font-weight="700">ONLINE</text>
-
-  {avatar_markup}
-  <circle cx="67" cy="99" r="39" fill="none" stroke="{THEME["green"]}" stroke-width="2.2"/>
-  <circle cx="96" cy="128" r="6" fill="{THEME["bg"]}"/>
-  <circle cx="96" cy="128" r="4" fill="{THEME["green"]}" filter="url(#greenGlow)" class="pulse"/>
-
-  <text x="126" y="83" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="25" font-weight="800" letter-spacing="-0.4">{esc(ticker)}</text>
-
-  <rect x="{sector_x}" y="62" width="{sector_w:.0f}" height="24" rx="12" fill="#132238" stroke="#26456E" stroke-width="1"/>
-  <text x="{sector_x + sector_w / 2:.1f}" y="78" text-anchor="middle" fill="#63B3ED" font-family="{FONT_MONO}" font-size="10" font-weight="700" letter-spacing="0.6">SECTOR · {esc(sector)}</text>
-
-  <rect x="{status_x:.0f}" y="62" width="{status_w:.0f}" height="24" rx="12" fill="#0F291E" stroke="#1E5C3E" stroke-width="1"/>
-  <circle cx="{status_x + 14:.0f}" cy="74" r="3.5" fill="{THEME["green"]}" class="pulse"/>
-  <text x="{status_x + 24:.0f}" y="78" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="10" font-weight="700" letter-spacing="0.6">{esc(status)}</text>
-
-  <text x="126" y="109" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="13.5" font-weight="600">{esc(subtitle_line)}</text>
-
-  <text x="126" y="138" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="12.5" font-weight="700">&gt;_ <tspan fill="#C9D1D9" font-weight="400">{esc(headline_line)}</tspan><tspan fill="{THEME["green"]}" class="cursor">_</tspan></text>
-
-  {"".join(spec_pills)}
-
-  <line x1="704" y1="56" x2="704" y2="184" stroke="{THEME["border"]}" stroke-width="1"/>
-  <text x="872" y="72" text-anchor="end" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10" letter-spacing="0.8">30D ACTIVITY INDEX</text>
-  <text x="872" y="108" text-anchor="end" fill="{THEME["text"]}" font-family="{FONT_MONO}" font-size="30" font-weight="800">{esc(price_val)}</text>
-  <text x="872" y="131" text-anchor="end" fill="{delta_color}" font-family="{FONT_MONO}" font-size="12" font-weight="600">{esc(delta_text)}</text>
-  <text x="872" y="173" text-anchor="end" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="10">REPOS: {gh["public_repos"]}  ·  FOLLOWERS: {gh["followers"]}</text>
-</svg>
-'''
-
-
-def build_stock_chart_svg(gh: dict[str, Any], market: dict[str, Any]) -> str:
-    """Render Section B: 26-Week Candlestick + Volume Chart SVG (900x368)."""
     candles = market["candles"]
     max_price = max((c["high"] for c in candles), default=0.0)
     max_vol = max((c["volume"] for c in candles), default=0)
-    has_activity = max_price > 0 or max_vol > 0
+    y_scale_max = max(4.0, math.ceil(max_price * 1.15)) if max_price > 0 else 10.0
+    vol_scale_max = max(2, max_vol)
 
-    chart_x0, chart_x1 = 30, 824
-    chart_y0, chart_y1 = 68, 240
-    vol_y0, vol_y1 = 256, 314
-
-    y_scale_max = max(20.0, math.ceil(max_price / 5.0) * 5.0) if has_activity else 20.0
-    vol_scale_max = max(10, max_vol)
+    chart_x0, chart_x1 = 24, 876
+    chart_y0, chart_y1 = 104, 298
+    vol_y0, vol_y1 = 318, 376
 
     def y_price(val: float) -> float:
         return chart_y1 - (val / y_scale_max) * (chart_y1 - chart_y0)
 
     grid_lines = []
-    for step in range(5):
-        frac = step / 4.0
-        gy = chart_y1 - frac * (chart_y1 - chart_y0)
-        tick_val = int(round(frac * y_scale_max))
+    for step in range(6):
+        gy = chart_y0 + (step / 5.0) * (chart_y1 - chart_y0)
         grid_lines.append(
-            f'<line x1="{chart_x0}" y1="{gy:.1f}" x2="{chart_x1}" y2="{gy:.1f}" stroke="{THEME["grid"]}" stroke-width="1" stroke-dasharray="3,4"/>'
-            f'<text x="872" y="{gy + 4:.1f}" text-anchor="end" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="10">{tick_val}</text>'
+            f'<line x1="{chart_x0}" y1="{gy:.1f}" x2="{chart_x1}" y2="{gy:.1f}" stroke="{THEME["grid"]}" stroke-width="1"/>'
         )
 
     candle_elems = []
     vol_elems = []
     n = len(candles)
     slot_w = (chart_x1 - chart_x0) / max(1, n)
-    body_w = min(18.0, slot_w * 0.56)
+    body_w = min(21.0, slot_w * 0.6)
 
     for i, c in enumerate(candles):
         cx = chart_x0 + (i + 0.5) * slot_w
-        if has_activity:
+        if c["high"] > 0 or c["open"] > 0 or c["close"] > 0:
             color = THEME["green"] if c["bullish"] else THEME["red"]
             y_hi = y_price(c["high"])
             y_lo = y_price(c["low"])
@@ -648,241 +586,235 @@ def build_stock_chart_svg(gh: dict[str, Any], market: dict[str, Any]) -> str:
             y_cl = y_price(c["close"])
             top = min(y_op, y_cl)
             bot = max(y_op, y_cl)
-            bh = max(2.5, bot - top)
+            bh = max(3.5, bot - top)
             candle_elems.append(
                 f'<line x1="{cx:.1f}" y1="{y_hi:.1f}" x2="{cx:.1f}" y2="{y_lo:.1f}" stroke="{color}" stroke-width="1.6"/>'
-                f'<rect x="{cx - body_w / 2:.1f}" y="{top:.1f}" width="{body_w:.1f}" height="{bh:.1f}" rx="1.5" fill="{color}"/>'
-            )
-            vh = max(3.0, (c["volume"] / vol_scale_max) * (vol_y1 - vol_y0)) if c["volume"] > 0 else 2.5
-            vfill = THEME["green"] if (i == n - 1 and c["volume"] > 0) else THEME["volume"]
-            vop = "0.7" if (i == n - 1 and c["volume"] > 0) else "0.85"
-            vol_elems.append(
-                f'<rect x="{cx - body_w / 2:.1f}" y="{vol_y1 - vh:.1f}" width="{body_w:.1f}" height="{vh:.1f}" rx="1.5" fill="{vfill}" opacity="{vop}"/>'
+                f'<rect x="{cx - body_w / 2:.1f}" y="{top:.1f}" width="{body_w:.1f}" height="{bh:.1f}" rx="1" fill="{color}"/>'
             )
         else:
             candle_elems.append(
-                f'<line x1="{cx:.1f}" y1="{chart_y1 - 8}" x2="{cx:.1f}" y2="{chart_y1 - 2}" stroke="#2A3544" stroke-width="1.4"/>'
-                f'<rect x="{cx - body_w / 2:.1f}" y="{chart_y1 - 6}" width="{body_w:.1f}" height="2" rx="1" fill="#3B4859"/>'
-            )
-            vol_elems.append(
-                f'<rect x="{cx - body_w / 2:.1f}" y="{vol_y1 - 3}" width="{body_w:.1f}" height="3" rx="1" fill="#1E2733"/>'
+                f'<rect x="{cx - body_w / 2:.1f}" y="{chart_y1 - 2}" width="{body_w:.1f}" height="2" rx="1" fill="#232B36"/>'
             )
 
-    empty_banner = ""
-    if not has_activity:
-        empty_banner = (
-            f'<rect x="195" y="132" width="460" height="36" rx="8" fill="#0D1117" stroke="{THEME["border"]}" stroke-width="1"/>'
-            f'<circle cx="217" cy="150" r="4" fill="{THEME["yellow"]}"/>'
-            f'<text x="432" y="154" text-anchor="middle" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="11">AWAITING CONTRIBUTION DATA (0 IN LAST 26W)  ·  AUTO-SYNCS ON PUSH</text>'
+        vh = max(3.0, (c["volume"] / vol_scale_max) * (vol_y1 - vol_y0)) if c["volume"] > 0 else 3.0
+        v_op = "0.95" if c["volume"] > 0 else "0.45"
+        vol_elems.append(
+            f'<rect x="{cx - body_w / 2:.1f}" y="{vol_y1 - vh:.1f}" width="{body_w:.1f}" height="{vh:.1f}" rx="1" fill="{THEME["volume"]}" opacity="{v_op}"/>'
         )
 
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 368" width="100%" role="img" aria-label="26-Week GitHub Activity Candlestick Chart">
-  <defs>
-    <linearGradient id="scanGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="{THEME["green"]}" stop-opacity="0"/>
-      <stop offset="50%" stop-color="{THEME["green"]}" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="{THEME["green"]}" stop-opacity="0"/>
-    </linearGradient>
-    <style>
-      @keyframes scanMove {{
-        0% {{ transform: translateX(-180px); }}
-        100% {{ transform: translateX(850px); }}
-      }}
-      .scanner {{ animation: scanMove 6s linear infinite; }}
-    </style>
-    <clipPath id="chartClip">
-      <rect x="{chart_x0}" y="{chart_y0}" width="{chart_x1 - chart_x0}" height="{vol_y1 - chart_y0}"/>
-    </clipPath>
-  </defs>
+    # Ticker tape items matching screenshot style: [ICON] REPO_NAME ★STARS ▲/■
+    tape_items: list[tuple[str, str, str, str, str]] = []
+    for r in gh["repos"][:6]:
+        active = is_repo_active(r)
+        arrow = "▲" if active else "■"
+        acolor = THEME["green"] if active else THEME["muted"]
+        tape_items.append((r["language"], r["name"].upper(), f"★{format_compact(r['stars'])}", arrow, acolor))
+    for lname, size in sorted(gh["lang_bytes"].items(), key=lambda x: x[1], reverse=True)[:3]:
+        total_b = sum(gh["lang_bytes"].values()) or 1
+        pct_l = round((size / total_b) * 100)
+        tape_items.append((lname, lname.upper(), f"{pct_l}%", "▲", THEME["green"]))
+    if not tape_items:
+        tape_items.append(("Other", gh["username"].upper(), f"★{gh['total_stars']}", "▲", THEME["green"]))
 
-  <rect x="1" y="1" width="898" height="366" rx="14" fill="{THEME["card"]}" stroke="{THEME["border"]}" stroke-width="1.2"/>
-
-  <text x="28" y="31" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="11" font-weight="700" letter-spacing="1.1">▲ MARKET ACTIVITY  ·  26-WEEK CANDLESTICK</text>
-  <text x="28" y="48" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10.5">price = rolling 30-day contributions  ·  volume = weekly contributions</text>
-
-  <rect x="612" y="21" width="8" height="8" rx="2" fill="{THEME["green"]}"/>
-  <text x="625" y="29" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10">Up</text>
-  <rect x="660" y="21" width="8" height="8" rx="2" fill="{THEME["red"]}"/>
-  <text x="673" y="29" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10">Down</text>
-  <rect x="716" y="21" width="8" height="8" rx="2" fill="{THEME["volume"]}"/>
-  <text x="729" y="29" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10">Volume</text>
-  <text x="872" y="29" text-anchor="end" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="10">@{esc(gh["username"])}</text>
-
-  <g clip-path="url(#chartClip)">
-    <rect x="0" y="{chart_y0}" width="180" height="{vol_y1 - chart_y0}" fill="url(#scanGrad)" class="scanner"/>
-  </g>
-
-  {"".join(grid_lines)}
-  <line x1="{chart_x0}" y1="{vol_y1}" x2="{chart_x1}" y2="{vol_y1}" stroke="{THEME["border"]}" stroke-width="1"/>
-  {"".join(candle_elems)}
-  {"".join(vol_elems)}
-  {empty_banner}
-
-  <line x1="28" y1="328" x2="872" y2="328" stroke="{THEME["border"]}" stroke-width="0.8"/>
-  <text x="28" y="348" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10.5">volume = contributions per week · last 26 weeks</text>
-  <text x="872" y="348" text-anchor="end" fill="{THEME["dim"]}" font-family="{FONT_SANS}" font-size="10.5">Not financial advice: visualizes GitHub contribution activity, not real stock prices.</text>
-</svg>
-'''
-
-
-def build_ticker_svg(cfg: dict[str, Any], gh: dict[str, Any]) -> str:
-    """Render Section C: Animated Horizontal Live Ticker Tape SVG (900x48)."""
-    ticker = cfg.get("ticker_symbol") or f"${gh['username'].upper()}"
-    top_langs = (
-        " · ".join(k.upper() for k, _ in sorted(gh["lang_bytes"].items(), key=lambda x: x[1], reverse=True)[:4])
-        if gh["lang_bytes"]
-        else "TS · PY · JS · SQL"
-    )
-    top_repo = (
-        f"{gh['repos'][0]['name'].upper()} ★{gh['repos'][0]['stars']}"
-        if gh["repos"]
-        else "AWAITING FIRST REPO"
-    )
-    status = (cfg.get("status") or "BUILDING").upper()
-
-    segments = [
-        (ticker, THEME["text"]),
-        (f"CONTR (1Y) {gh['total_contributions']:,}", THEME["green"]),
-        (f"REPOS {gh['public_repos']}", THEME["blue"]),
-        (f"STARS ★ {gh['total_stars']:,}", THEME["yellow"]),
-        (f"FOLLOWERS {gh['followers']:,}", THEME["text"]),
-        (f"LANGS {top_langs}", THEME["muted"]),
-        (f"HOLDING {top_repo}", THEME["green"] if gh["repos"] else THEME["muted"]),
-        (f"STATUS ● {status}", THEME["green"]),
-    ]
-
-    def render_sequence(start_x: float) -> tuple[str, float]:
+    def render_tape(start_x: float) -> tuple[str, float]:
         x = start_x
         parts: list[str] = []
-        for idx, (label, color) in enumerate(segments):
+        for lang, name, stat, arrow, acolor in tape_items:
+            parts.append(lang_badge_svg(lang, x, 430, 14))
+            x += 20
+            label = f"{name}  {stat}"
             parts.append(
-                f'<text x="{x:.1f}" y="28.5" fill="{color}" font-family="{FONT_MONO}" font-size="11.5" font-weight="700">{esc(label)}</text>'
+                f'<text x="{x:.1f}" y="441" fill="{THEME["text_soft"]}" font-family="{FONT_MONO}" font-size="11.5" font-weight="700">{esc(label)}</text>'
             )
-            x += len(label) * 7.1 + 18
+            x += len(label) * 7.1 + 6
             parts.append(
-                f'<text x="{x:.1f}" y="28.5" fill="#2D3748" font-family="{FONT_MONO}" font-size="11.5">│</text>'
+                f'<text x="{x:.1f}" y="441" fill="{acolor}" font-family="{FONT_MONO}" font-size="10.5">{arrow}</text>'
             )
-            x += 22
+            x += 34
         return "".join(parts), x - start_x
 
-    seq1, seq_w = render_sequence(0)
-    seq2, _ = render_sequence(seq_w)
+    seq1, seq_w = render_tape(0)
+    seq2, _ = render_tape(seq_w)
 
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 48" width="100%" role="img" aria-label="Live GitHub Stats Ticker Tape">
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 474" width="100%" role="img" aria-label="{esc(ticker)} Stock Ticker Hero">
   <defs>
-    <clipPath id="tapeClip">
-      <rect x="92" y="4" width="796" height="40"/>
+    <radialGradient id="topGlow" cx="50%" cy="0%" r="75%">
+      <stop offset="0%" stop-color="#143322" stop-opacity="0.72"/>
+      <stop offset="55%" stop-color="#0D1614" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="{THEME["bg"]}" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="heroAvatar">
+      <circle cx="47" cy="45" r="23"/>
     </clipPath>
-    <linearGradient id="rightFade" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="{THEME["card"]}" stop-opacity="0"/>
-      <stop offset="100%" stop-color="{THEME["card"]}" stop-opacity="1"/>
+    <clipPath id="tapeViewport">
+      <rect x="30" y="416" width="840" height="42" rx="6"/>
+    </clipPath>
+    <linearGradient id="tapeFadeL" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#080C10" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#080C10" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="tapeFadeR" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#080C10" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#080C10" stop-opacity="1"/>
     </linearGradient>
     <style>
-      @keyframes marquee {{
+      @keyframes tickerLoop {{
         0% {{ transform: translateX(0px); }}
         100% {{ transform: translateX(-{seq_w:.1f}px); }}
       }}
-      @keyframes livePulse {{
-        0%, 100% {{ opacity: 1; }}
-        50% {{ opacity: 0.3; }}
-      }}
-      .track {{ animation: marquee 28s linear infinite; }}
-      .live-dot {{ animation: livePulse 1.8s ease-in-out infinite; }}
+      .ticker-track {{ animation: tickerLoop 26s linear infinite; }}
     </style>
   </defs>
 
-  <rect x="1" y="1" width="898" height="46" rx="10" fill="{THEME["card"]}" stroke="{THEME["border"]}" stroke-width="1.2"/>
+  <rect x="0" y="0" width="900" height="474" fill="{THEME["bg"]}"/>
+  <rect x="0" y="0" width="900" height="240" fill="url(#topGlow)"/>
 
-  <g clip-path="url(#tapeClip)">
-    <g transform="translate(100, 0)">
-      <g class="track">
+  {avatar_markup}
+  <circle cx="47" cy="45" r="23" fill="none" stroke="{THEME["green"]}" stroke-width="2"/>
+
+  <text x="84" y="48" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="28" font-weight="800" letter-spacing="-0.5">{esc(ticker)}</text>
+
+  <rect x="{sector_x:.1f}" y="27" width="{sector_w:.1f}" height="24" rx="12" fill="#132234" stroke="#223854" stroke-width="1"/>
+  {lang_badge_svg(top_lang, sector_x + 10, 32, 14)}
+  <text x="{sector_x + 30:.1f}" y="42.5" fill="#5D8EC4" font-family="{FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="0.8">{esc(sector_label)}</text>
+
+  <text x="84" y="70" fill="{THEME["muted"]}" font-family="{FONT_SANS}" font-size="13">{esc(display_name)} · GitHub · price = contributions in the last 30 days</text>
+
+  <text x="876" y="48" text-anchor="end" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="31" font-weight="800" letter-spacing="-0.5">{esc(price_val)}</text>
+  <text x="876" y="70" text-anchor="end" fill="{delta_color}" font-family="{FONT_MONO}" font-size="12" font-weight="600">{esc(delta_text)}</text>
+
+  {"".join(grid_lines)}
+  {"".join(candle_elems)}
+  {"".join(vol_elems)}
+
+  <text x="24" y="395" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="11">volume = contributions per week · last 26 weeks</text>
+  <text x="876" y="395" text-anchor="end" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="11">github.com/{esc(gh["username"])}</text>
+
+  <rect x="24" y="414" width="852" height="46" rx="8" fill="#080C10" stroke="#18202B" stroke-width="1"/>
+  <g clip-path="url(#tapeViewport)">
+    <g transform="translate(36, 0)">
+      <g class="ticker-track">
         {seq1}
         {seq2}
       </g>
     </g>
   </g>
-
-  <rect x="836" y="3" width="54" height="42" rx="8" fill="url(#rightFade)"/>
-  <rect x="6" y="6" width="80" height="36" rx="7" fill="{THEME["bg"]}" stroke="{THEME["border"]}" stroke-width="1"/>
-  <circle cx="22" cy="24" r="4" fill="{THEME["green"]}" class="live-dot"/>
-  <text x="33" y="28" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="11" font-weight="700" letter-spacing="0.8">LIVE</text>
+  <rect x="25" y="416" width="28" height="42" rx="6" fill="url(#tapeFadeL)"/>
+  <rect x="846" y="416" width="28" height="42" rx="6" fill="url(#tapeFadeR)"/>
 </svg>
 '''
 
 
-def build_company_profile_svg(cfg: dict[str, Any], gh: dict[str, Any], avatar_uri: str) -> str:
-    """Render Section D: Company Profile / About Me SVG (900x286)."""
-    display_name = gh.get("name") or cfg.get("display_name") or gh["username"]
-    role = cfg.get("role") or "[Your Developer Role]"
-    location = gh.get("location") or cfg.get("location") or "[Your City, Country]"
-    cp = cfg.get("company_profile", {})
+def is_placeholder(value: str | None) -> bool:
+    """Detect template placeholder values like [City, Country] or your-username."""
+    if not value:
+        return True
+    v = value.strip()
+    return (v.startswith("[") and v.endswith("]")) or "your-username" in v or "your-portfolio" in v
 
-    intro_lines = wrap_lines(
-        gh.get("bio") or cp.get("introduction") or "Software developer focused on modern engineering.",
-        max_chars=74,
-        max_lines=2,
-    )
-    interests = wrap_lines(cp.get("interests", "Web Engineering, Automation"), max_chars=40, max_lines=1)[0]
-    learning = wrap_lines(cp.get("learning_journey", "[Add current learning focus]"), max_chars=40, max_lines=1)[0]
-    goals = wrap_lines(cp.get("goals", "[Add developer goals]"), max_chars=40, max_lines=1)[0]
-    motto = wrap_lines(cp.get("motto", "\"Ship clean code.\""), max_chars=40, max_lines=1)[0]
+
+def build_company_profile_svg(cfg: dict[str, Any], gh: dict[str, Any], avatar_uri: str) -> str:
+    """Render Image 1 Middle: Clean Company Profile Card (900x208)."""
+    display_name = gh.get("name") or cfg.get("display_name") or gh["username"]
+    cp = cfg.get("company_profile", {})
+    bio_raw = gh.get("bio") or cfg.get("bio") or cp.get("introduction") or "Building software & developer tools."
+    bio_lines = wrap_lines(bio_raw, max_chars=66, max_lines=2)
+
+    meta_parts: list[str] = []
+    loc = gh.get("location") or cfg.get("location")
+    role = cfg.get("role")
+    if not is_placeholder(loc):
+        meta_parts.append(str(loc))
+    if not is_placeholder(role):
+        meta_parts.append(str(role))
+    meta_parts.append(f"{gh['followers']:,} followers")
+    meta_parts.append(f"{gh['public_repos']} repositories")
+    meta_line = " · ".join(meta_parts)
 
     avatar_markup = (
-        f'<image href="{avatar_uri}" x="748" y="34" width="116" height="116" clip-path="url(#cpAvatarClip)" preserveAspectRatio="xMidYMid slice"/>'
+        f'<image href="{avatar_uri}" x="748" y="70" width="114" height="114" clip-path="url(#cpClip)" preserveAspectRatio="xMidYMid slice"/>'
         if avatar_uri
-        else f'<circle cx="806" cy="92" r="58" fill="#162233"/>'
+        else f'<circle cx="805" cy="127" r="57" fill="#162233"/>'
     )
 
-    intro_svg = "".join(
-        f'<text x="28" y="{98 + idx * 20}" fill="#C9D1D9" font-family="{FONT_SANS}" font-size="13.5">{esc(line)}</text>'
-        for idx, line in enumerate(intro_lines)
+    bio_svg = "".join(
+        f'<text x="34" y="{130 + idx * 21}" fill="{THEME["text_soft"]}" font-family="{FONT_SANS}" font-size="14.5">{esc(line)}</text>'
+        for idx, line in enumerate(bio_lines)
     )
 
-    cards = [
-        (28, 136, "PROGRAMMING INTERESTS", interests, THEME["blue"]),
-        (378, 136, "CURRENT LEARNING", learning, THEME["yellow"]),
-        (28, 194, "DEVELOPER GOALS", goals, THEME["green"]),
-        (378, 194, "PERSONAL MOTTO", motto, THEME["purple"]),
-    ]
-    card_elems = []
-    for cx, cy, label, val, accent in cards:
-        card_elems.append(
-            f'<rect x="{cx}" y="{cy}" width="336" height="48" rx="8" fill="{THEME["bg"]}" stroke="{THEME["border"]}" stroke-width="1"/>'
-            f'<rect x="{cx}" y="{cy + 10}" width="3" height="28" rx="1.5" fill="{accent}"/>'
-            f'<text x="{cx + 14}" y="{cy + 19}" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="9.5" font-weight="700" letter-spacing="0.7">{esc(label)}</text>'
-            f'<text x="{cx + 14}" y="{cy + 37}" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="12">{esc(val)}</text>'
-        )
-
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 286" width="100%" role="img" aria-label="Company Profile - About Me">
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 208" width="100%" role="img" aria-label="Company Profile">
   <defs>
-    <clipPath id="cpAvatarClip">
-      <circle cx="806" cy="92" r="58"/>
+    <clipPath id="cpClip">
+      <circle cx="805" cy="127" r="57"/>
     </clipPath>
   </defs>
 
-  <rect x="1" y="1" width="898" height="284" rx="14" fill="{THEME["card"]}" stroke="{THEME["border"]}" stroke-width="1.2"/>
-  <text x="28" y="32" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="11" font-weight="700" letter-spacing="1.1">▲ COMPANY PROFILE  ·  DEVELOPER OVERVIEW</text>
+  <rect x="1" y="1" width="898" height="206" rx="12" fill="{THEME["card"]}" stroke="{THEME["card_border"]}" stroke-width="1.2"/>
+  <text x="34" y="34" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.8">▲ COMPANY PROFILE</text>
+  <line x1="24" y1="52" x2="876" y2="52" stroke="{THEME["divider"]}" stroke-width="1"/>
 
-  <text x="28" y="68" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="26" font-weight="800" letter-spacing="-0.4">{esc(display_name)}</text>
-  <text x="{38 + len(display_name) * 14.5:.1f}" y="67" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="12">@{esc(gh["username"])} · {esc(role)}</text>
-
-  {intro_svg}
-  {"".join(card_elems)}
+  <text x="34" y="98" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="30" font-weight="800" letter-spacing="-0.6">{esc(display_name)}</text>
+  {bio_svg}
+  <text x="34" y="182" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="12">{esc(meta_line)}</text>
 
   {avatar_markup}
-  <circle cx="806" cy="92" r="58" fill="none" stroke="{THEME["green"]}" stroke-width="2.5"/>
-  <rect x="748" y="162" width="116" height="24" rx="12" fill="#0F291E" stroke="#1E5C3E" stroke-width="1"/>
-  <text x="806" y="178" text-anchor="middle" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="10" font-weight="700">{esc(cfg.get("status", "BUILDING").upper())}</text>
+  <circle cx="805" cy="127" r="57" fill="none" stroke="{THEME["green"]}" stroke-width="2.5"/>
+</svg>
+'''
 
-  <line x1="28" y1="254" x2="872" y2="254" stroke="{THEME["border"]}" stroke-width="0.8"/>
-  <text x="28" y="272" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="11">{esc(location)}  ·  {gh["followers"]:,} followers  ·  {gh["public_repos"]} repositories  ·  ★ {gh["total_stars"]:,} stars</text>
-  <text x="872" y="272" text-anchor="end" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="10.5">EXCHANGE: GITHUB</text>
+
+def make_ticker_code(name: str) -> str:
+    """Create a clean 5-character stock ticker code from a repo name."""
+    cleaned = re.sub(r"[^A-Za-z0-9]", "", name).upper()
+    return (cleaned[:5] or "REPO").ljust(5)[:5]
+
+
+def build_holdings_svg(gh: dict[str, Any]) -> str:
+    """Render Image 1 Bottom: Holdings Card (900 x H)."""
+    repos = gh["repos"][:6]
+    row_h = 48
+    top_pad = 54
+    height = max(130, top_pad + max(1, len(repos)) * row_h + 10)
+
+    row_elems = []
+    if repos:
+        for idx, r in enumerate(repos):
+            ry = top_pad + idx * row_h
+            ticker = make_ticker_code(r["name"])
+            active = is_repo_active(r)
+            status_txt = "▲ active" if active else "▼ quiet"
+            status_col = THEME["green"] if active else THEME["red"]
+            vol_txt = f"vol {format_compact(r.get('size_kb', 0))}KB" if r.get("size_kb", 0) > 0 else "vol 0KB"
+            stars_txt = f"★ {format_compact(r['stars'])}"
+
+            row_elems.append(
+                f'<text x="34" y="{ry + 29}" fill="{THEME["text"]}" font-family="{FONT_MONO}" font-size="12" font-weight="700" letter-spacing="0.5">{esc(ticker)}</text>'
+                f'{lang_badge_svg(r["language"], 156, ry + 15, 18)}'
+                f'<text x="184" y="{ry + 29}" fill="{THEME["text_soft"]}" font-family="{FONT_SANS}" font-size="13.5">{esc(r["name"])}</text>'
+                f'<text x="646" y="{ry + 29}" text-anchor="end" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="11.5">{esc(vol_txt)}</text>'
+                f'<text x="752" y="{ry + 29}" text-anchor="end" fill="{THEME["text"]}" font-family="{FONT_MONO}" font-size="12.5" font-weight="700">{esc(stars_txt)}</text>'
+                f'<text x="866" y="{ry + 29}" text-anchor="end" fill="{status_col}" font-family="{FONT_MONO}" font-size="12" font-weight="700">{esc(status_txt)}</text>'
+            )
+            if idx < len(repos) - 1:
+                row_elems.append(
+                    f'<line x1="24" y1="{ry + row_h}" x2="876" y2="{ry + row_h}" stroke="{THEME["divider"]}" stroke-width="1"/>'
+                )
+    else:
+        row_elems.append(
+            f'<text x="450" y="96" text-anchor="middle" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="12">NO PUBLIC REPOSITORIES DETECTED YET FOR @{esc(gh["username"].upper())}</text>'
+        )
+
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 {height}" width="100%" role="img" aria-label="Holdings - Featured Repositories">
+  <rect x="1" y="1" width="898" height="{height - 2}" rx="12" fill="{THEME["card"]}" stroke="{THEME["card_border"]}" stroke-width="1.2"/>
+  <text x="34" y="34" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.8">▲ HOLDINGS</text>
+  <line x1="24" y1="52" x2="876" y2="52" stroke="{THEME["divider"]}" stroke-width="1"/>
+  {"".join(row_elems)}
 </svg>
 '''
 
 
 def build_tech_stack_svg(cfg: dict[str, Any], gh: dict[str, Any]) -> str:
-    """Render Section F: Sector Allocation / Tech Stack SVG (900x284)."""
+    """Render Image 2 Middle: Sector Allocation Card (900 x H)."""
     categories = cfg.get("tech_stack", {}).get("categories", [])
     use_gh_langs = cfg.get("tech_stack", {}).get("use_github_languages_when_available", True)
 
@@ -890,64 +822,63 @@ def build_tech_stack_svg(cfg: dict[str, Any], gh: dict[str, Any]) -> str:
     if use_gh_langs and gh["lang_bytes"]:
         total_bytes = sum(gh["lang_bytes"].values()) or 1
         top_langs = sorted(gh["lang_bytes"].items(), key=lambda x: x[1], reverse=True)[:5]
-        palette = [THEME["blue"], THEME["yellow"], THEME["green"], THEME["purple"], THEME["red"]]
+        bar_palette = [THEME["blue"], THEME["yellow"], THEME["green"], THEME["slate_blue"], THEME["orange"]]
         for idx, (lname, size) in enumerate(top_langs):
-            pct = round((size / total_bytes) * 100.0, 1)
+            pct = round((size / total_bytes) * 100.0)
             rows.append(
                 {
                     "name": lname,
-                    "items": f"{size / 1024:.1f} KB across public repos",
-                    "color": LANG_COLORS.get(lname, palette[idx % len(palette)]),
+                    "color": bar_palette[idx % len(bar_palette)],
                     "percentage": pct,
+                    "raw_pct": (size / total_bytes) * 100.0,
                 }
             )
-        subtitle = "CALCULATED FROM PUBLIC GITHUB REPOSITORY BYTES"
     else:
         for cat in categories[:5]:
             rows.append(
                 {
                     "name": cat["name"],
-                    "items": cat.get("items", ""),
                     "color": cat.get("color", THEME["blue"]),
                     "percentage": cat.get("percentage"),
+                    "raw_pct": float(cat["percentage"]) if cat.get("percentage") is not None else None,
                 }
             )
-        subtitle = "SKILL CATEGORIES  ·  PERCENTAGES UNSET (NO FABRICATED METRICS)"
+
+    bar_x = 250
+    bar_w = 536
+    row_h = 44
+    top_pad = 72
+    height = top_pad + len(rows) * row_h + 14
 
     row_elems = []
-    bar_x = 240
-    bar_w = 370
     for idx, row in enumerate(rows):
-        ry = 68 + idx * 41
+        ry = top_pad + idx * row_h
         pct = row["percentage"]
+        raw_pct = row["raw_pct"]
         color = row["color"]
 
-        if pct is not None:
-            fill_w = max(8.0, (float(pct) / 100.0) * bar_w)
+        if pct is not None and raw_pct is not None:
+            fill_w = max(14.0, (raw_pct / 100.0) * bar_w)
+            pct_label = "<1%" if (raw_pct > 0 and pct == 0) else f"{pct}%"
             bar_svg = (
-                f'<rect x="{bar_x}" y="{ry}" width="{bar_w}" height="12" rx="6" fill="#1C2430"/>'
-                f'<rect x="{bar_x}" y="{ry}" width="{fill_w:.1f}" height="12" rx="6" fill="{color}" class="bar-anim"/>'
+                f'<rect x="{bar_x}" y="{ry + 2}" width="{bar_w}" height="15" rx="7.5" fill="{THEME["track"]}"/>'
+                f'<rect x="{bar_x}" y="{ry + 2}" width="{fill_w:.1f}" height="15" rx="7.5" fill="{color}" class="bar-anim"/>'
+                f'<text x="866" y="{ry + 14}" text-anchor="end" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="12.5">{esc(pct_label)}</text>'
             )
-            right_label = f'<text x="872" y="{ry + 10}" text-anchor="end" fill="{THEME["text"]}" font-family="{FONT_MONO}" font-size="12.5" font-weight="700">{pct:.0f}%</text>'
-            sub_info = f'<text x="626" y="{ry + 10}" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10.5">{esc(row["items"][:28])}</text>'
         else:
-            # Category indicator mode without fabricated percentage
             bar_svg = (
-                f'<rect x="{bar_x}" y="{ry}" width="{bar_w}" height="12" rx="6" fill="#18202B" stroke="#252D38" stroke-width="0.8"/>'
-                f'<rect x="{bar_x + 2}" y="{ry + 2}" width="{bar_w - 4}" height="8" rx="4" fill="{color}" opacity="0.22"/>'
-                f'<rect x="{bar_x + 2}" y="{ry + 2}" width="84" height="8" rx="4" fill="{color}" opacity="0.85" class="scan-pill"/>'
+                f'<rect x="{bar_x}" y="{ry + 2}" width="{bar_w}" height="15" rx="7.5" fill="{THEME["track"]}"/>'
+                f'<rect x="{bar_x}" y="{ry + 2}" width="110" height="15" rx="7.5" fill="{color}" opacity="0.7" class="scan-pill"/>'
+                f'<text x="866" y="{ry + 14}" text-anchor="end" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="11">—</text>'
             )
-            sub_info = f'<text x="626" y="{ry + 10}" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10.5">{esc(row["items"][:34])}</text>'
-            right_label = ""
 
         row_elems.append(
-            f'<rect x="28" y="{ry - 1}" width="14" height="14" rx="3.5" fill="{color}"/>'
-            f'<text x="50" y="{ry + 10.5}" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="13" font-weight="600">{esc(row["name"])}</text>'
-            f'{bar_svg}{sub_info}{right_label}'
+            f'{lang_badge_svg(row["name"], 34, ry, 20)}'
+            f'<text x="66" y="{ry + 15}" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="14" font-weight="700">{esc(row["name"])}</text>'
+            f'{bar_svg}'
         )
 
-    height = 76 + len(rows) * 41
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 {height}" width="100%" role="img" aria-label="Sector Allocation - Tech Stack">
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 {height}" width="100%" role="img" aria-label="Sector Allocation">
   <defs>
     <style>
       @keyframes growBar {{
@@ -956,31 +887,31 @@ def build_tech_stack_svg(cfg: dict[str, Any], gh: dict[str, Any]) -> str:
       }}
       @keyframes slideIndicator {{
         0%, 100% {{ transform: translateX(0px); }}
-        50% {{ transform: translateX(282px); }}
+        50% {{ transform: translateX({bar_w - 110}px); }}
       }}
-      .bar-anim {{ transform-origin: {bar_x}px 0; animation: growBar 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }}
+      .bar-anim {{ transform-origin: {bar_x}px 0; animation: growBar 1s cubic-bezier(0.22, 1, 0.36, 1) forwards; }}
       .scan-pill {{ animation: slideIndicator 4.5s ease-in-out infinite; }}
     </style>
   </defs>
 
-  <rect x="1" y="1" width="898" height="{height - 2}" rx="14" fill="{THEME["card"]}" stroke="{THEME["border"]}" stroke-width="1.2"/>
-  <text x="28" y="34" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="11" font-weight="700" letter-spacing="1.1">▲ SECTOR ALLOCATION  ·  TECH STACK</text>
-  <text x="872" y="34" text-anchor="end" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="10">{esc(subtitle)}</text>
+  <rect x="1" y="1" width="898" height="{height - 2}" rx="12" fill="{THEME["card"]}" stroke="{THEME["card_border"]}" stroke-width="1.2"/>
+  <text x="34" y="34" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.8">▲ SECTOR ALLOCATION</text>
+  <line x1="24" y1="52" x2="876" y2="52" stroke="{THEME["divider"]}" stroke-width="1"/>
   {"".join(row_elems)}
 </svg>
 '''
 
 
 def build_contribution_svg(gh: dict[str, Any]) -> str:
-    """Render Section G: 26-Week Contribution Activity Heatmap SVG (900x226)."""
+    """Render Image 2 Bottom: Volume · 26 Weeks Heatmap Card (900x226)."""
     days = gh["days"]
     last_182 = days[-182:]
     while len(last_182) < 182:
         last_182.insert(0, {"date": "", "level": 0, "count": 0})
 
     cells = []
-    start_x, start_y = 54, 54
-    step = 20
+    start_x, start_y = 34, 72
+    step = 17
     for idx, day in enumerate(last_182):
         col = idx // 7
         row = idx % 7
@@ -988,265 +919,97 @@ def build_contribution_svg(gh: dict[str, Any]) -> str:
         cy = start_y + row * step
         lvl = min(4, max(0, int(day["level"])))
         fill = LEVEL_COLORS[lvl]
-        stroke = "#232A35" if lvl == 0 else "none"
         cells.append(
-            f'<rect x="{cx}" y="{cy}" width="15" height="15" rx="3" fill="{fill}" stroke="{stroke}" stroke-width="0.8"/>'
+            f'<rect x="{cx}" y="{cy}" width="13.5" height="13.5" rx="3" fill="{fill}"/>'
         )
 
-    day_labels = [(1, "Mon"), (3, "Wed"), (5, "Fri")]
-    y_labels = "".join(
-        f'<text x="28" y="{start_y + r * step + 11}" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="9.5">{lbl}</text>'
-        for r, lbl in day_labels
-    )
+    cur_unit = "day" if gh["current_streak"] == 1 else "days"
+    best_unit = "day" if gh["longest_streak"] == 1 else "days"
 
-    legend = []
-    lx = 92
-    for lvl in range(5):
-        legend.append(
-            f'<rect x="{lx}" y="198" width="11" height="11" rx="2.5" fill="{LEVEL_COLORS[lvl]}" stroke="#232A35" stroke-width="0.6"/>'
-        )
-        lx += 15
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 226" width="100%" role="img" aria-label="Volume - 26 Weeks Contribution Heatmap">
+  <rect x="1" y="1" width="898" height="224" rx="12" fill="{THEME["card"]}" stroke="{THEME["card_border"]}" stroke-width="1.2"/>
+  <text x="34" y="34" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="10.5" font-weight="700" letter-spacing="1.8">▲ VOLUME · 26 WEEKS</text>
+  <line x1="24" y1="52" x2="876" y2="52" stroke="{THEME["divider"]}" stroke-width="1"/>
 
-    date_start = last_182[0]["date"] or "—"
-    date_end = last_182[-1]["date"] or "—"
-
-    return f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 226" width="100%" role="img" aria-label="GitHub Contribution Activity Heatmap">
-  <rect x="1" y="1" width="898" height="224" rx="14" fill="{THEME["card"]}" stroke="{THEME["border"]}" stroke-width="1.2"/>
-  <text x="28" y="32" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="11" font-weight="700" letter-spacing="1.1">▲ VOLUME  ·  26 WEEKS CONTRIBUTION HEATMAP</text>
-
-  {y_labels}
   {"".join(cells)}
 
-  <text x="54" y="207" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="10">Less</text>
-  {"".join(legend)}
-  <text x="{lx + 4}" y="207" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="10">More</text>
-  <text x="569" y="207" text-anchor="end" fill="{THEME["dim"]}" font-family="{FONT_MONO}" font-size="10">{esc(date_start)} → {esc(date_end)}</text>
+  <text x="536" y="83" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10" letter-spacing="1.2">UP DAYS IN A ROW</text>
+  <text x="536" y="106" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="21" font-weight="800">{gh["current_streak"]} {cur_unit}</text>
 
-  <line x1="600" y1="42" x2="600" y2="206" stroke="{THEME["border"]}" stroke-width="1"/>
+  <text x="536" y="135" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10" letter-spacing="1.2">BEST RUN</text>
+  <text x="536" y="158" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="21" font-weight="800">{gh["longest_streak"]} {best_unit}</text>
 
-  <text x="626" y="68" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10" letter-spacing="0.8">CURRENT STREAK</text>
-  <text x="626" y="94" fill="{THEME["text"]}" font-family="{FONT_MONO}" font-size="22" font-weight="800">{gh["current_streak"]} days</text>
-
-  <text x="626" y="124" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10" letter-spacing="0.8">LONGEST STREAK</text>
-  <text x="626" y="150" fill="{THEME["text"]}" font-family="{FONT_MONO}" font-size="22" font-weight="800">{gh["longest_streak"]} days</text>
-
-  <text x="626" y="180" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10" letter-spacing="0.8">TOTAL CONTRIBUTIONS (1Y)</text>
-  <text x="626" y="206" fill="{THEME["green"]}" font-family="{FONT_MONO}" font-size="22" font-weight="800">{gh["total_contributions"]:,}</text>
+  <text x="536" y="187" fill="{THEME["muted"]}" font-family="{FONT_MONO}" font-size="10" letter-spacing="1.2">VOLUME THIS YEAR</text>
+  <text x="536" y="210" fill="{THEME["text"]}" font-family="{FONT_SANS}" font-size="21" font-weight="800">{gh["total_contributions"]:,}</text>
 </svg>
 '''
-
-
-def build_social_buttons() -> None:
-    """Create crisp SVG icon pill buttons for the Contact footer."""
-    SOCIAL_DIR.mkdir(parents=True, exist_ok=True)
-    buttons = [
-        (
-            "github.svg",
-            "GITHUB",
-            THEME["text"],
-            '<path fill-rule="evenodd" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/>',
-        ),
-        (
-            "email.svg",
-            "EMAIL",
-            THEME["green"],
-            '<path d="M1.5 3h13A1.5 1.5 0 0116 4.5v7A1.5 1.5 0 0114.5 13h-13A1.5 1.5 0 010 11.5v-7A1.5 1.5 0 011.5 3zm0 1.4l6.5 4.2 6.5-4.2v-.15L8 8.2 1.5 4.25v.15z"/>',
-        ),
-        (
-            "linkedin.svg",
-            "LINKEDIN",
-            THEME["blue"],
-            '<path d="M14.2 0H1.8C.8 0 0 .8 0 1.8v12.4c0 1 .8 1.8 1.8 1.8h12.4c1 0 1.8-.8 1.8-1.8V1.8c0-1-.8-1.8-1.8-1.8zM4.8 13.5H2.4V6h2.4v7.5zM3.6 5C2.8 5 2.2 4.4 2.2 3.6c0-.8.6-1.4 1.4-1.4.8 0 1.4.6 1.4 1.4 0 .8-.6 1.4-1.4 1.4zm9.9 8.5h-2.4V9.7c0-.9 0-2.1-1.3-2.1-1.3 0-1.5 1-1.5 2v3.9H6V6h2.3v1h.1c.3-.6 1.1-1.3 2.3-1.3 2.4 0 2.8 1.6 2.8 3.7v4.1z"/>',
-        ),
-        (
-            "portfolio.svg",
-            "PORTFOLIO",
-            THEME["yellow"],
-            '<path d="M8 0a8 8 0 100 16A8 8 0 008 0zm5.9 6.5h-2.5a12.4 12.4 0 00-1.2-4 6.5 6.5 0 013.7 4zM8 1.6c.8 1 1.4 2.8 1.7 4.9H6.3c.3-2.1.9-3.9 1.7-4.9zM1.6 9.5a6.4 6.4 0 010-3h2.8a14.4 14.4 0 000 3H1.6zm.5 1.5h2.5a12.4 12.4 0 001.2 4 6.5 6.5 0 01-3.7-4zm2.5-6H2.1a6.5 6.5 0 013.7-4 12.4 12.4 0 00-1.2 4zM8 14.4c-.8-1-1.4-2.8-1.7-4.9h3.4c-.3 2.1-.9 3.9-1.7 4.9zm2-6.4H6a13 13 0 010-2h4a13 13 0 010 2zm.2 6.5a12.4 12.4 0 001.2-4h2.5a6.5 6.5 0 01-3.7 4zm1.4-5a14.4 14.4 0 000-3h2.8a6.4 6.4 0 010 3h-2.8z"/>',
-        ),
-        (
-            "x.svg",
-            "X / SOCIAL",
-            THEME["muted"],
-            '<path d="M12.6.75h2.454l-5.36 6.142L16 15.25h-4.937l-3.867-5.07-4.425 5.07H.316l5.733-6.57L0 .75h5.063l3.495 4.633L12.601.75zm-.86 13.028h1.36L4.323 2.145H2.865l8.875 11.633z"/>',
-        ),
-    ]
-    for filename, label, accent, icon_path in buttons:
-        svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 156 38" width="156" height="38" role="img" aria-label="{esc(label)}">
-  <rect x="1" y="1" width="154" height="36" rx="9" fill="{THEME["card"]}" stroke="{THEME["border"]}" stroke-width="1.2"/>
-  <g transform="translate(16, 11)" fill="{accent}">{icon_path}</g>
-  <text x="42" y="23.5" fill="{THEME["text"]}" font-family="{FONT_MONO}" font-size="11.5" font-weight="700" letter-spacing="0.5">{esc(label)}</text>
-</svg>
-'''
-        (SOCIAL_DIR / filename).write_text(svg, encoding="utf-8")
-
-
-def build_status_badges() -> None:
-    """Create status pill SVG badges for the Holdings table."""
-    BADGES_DIR.mkdir(parents=True, exist_ok=True)
-    specs = [
-        ("active.svg", "▲ ACTIVE", THEME["green"], "#0F291E", "#1E5C3E"),
-        ("completed.svg", "● COMPLETED", THEME["blue"], "#132238", "#26456E"),
-        ("in-dev.svg", "◆ IN DEVELOPMENT", THEME["yellow"], "#2A2310", "#5C4B1B"),
-    ]
-    for fname, label, fg, bg, border in specs:
-        w = max(92, len(label) * 7 + 22)
-        svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} 22" width="{w}" height="22" role="img" aria-label="{esc(label)}">
-  <rect x="0.5" y="0.5" width="{w - 1}" height="21" rx="6" fill="{bg}" stroke="{border}" stroke-width="1"/>
-  <text x="{w / 2:.1f}" y="14.5" text-anchor="middle" fill="{fg}" font-family="{FONT_MONO}" font-size="9.5" font-weight="700">{esc(label)}</text>
-</svg>
-'''
-        (BADGES_DIR / fname).write_text(svg, encoding="utf-8")
-
-
-def infer_repo_status(repo: dict[str, Any]) -> tuple[str, str]:
-    """Infer a project's status badge file from its activity and metadata."""
-    if repo.get("archived"):
-        return "./assets/badges/completed.svg", "COMPLETED"
-    pushed_at = repo.get("pushed_at")
-    if pushed_at:
-        try:
-            pushed_dt = dt.datetime.fromisoformat(pushed_at.replace("Z", "+00:00"))
-            age_days = (dt.datetime.now(dt.timezone.utc) - pushed_dt).days
-            if age_days <= 45:
-                return "./assets/badges/active.svg", "ACTIVE"
-            if age_days <= 180:
-                return "./assets/badges/in-dev.svg", "IN DEVELOPMENT"
-        except ValueError:
-            pass
-    return "./assets/badges/completed.svg", "COMPLETED"
 
 
 def build_readme(cfg: dict[str, Any], gh: dict[str, Any]) -> str:
-    """Render README.md integrating all SVG panels, Holdings table, and Contact bar."""
+    """Render README.md matching the exact visual hierarchy of the reference images."""
     repos = gh["repos"][:6]
-    if repos:
-        holding_rows = []
-        for r in repos:
-            badge_src, badge_alt = infer_repo_status(r)
-            desc = r["description"].replace("|", "\\|")
-            if len(desc) > 72:
-                desc = desc[:69].rstrip() + "..."
-            holding_rows.append(
-                f'| [**`{r["name"]}`**]({r["url"]}) '
-                f'| `{r["language"]}` '
-                f'| `★ {r["stars"]:,}` '
-                f'| ![{badge_alt}]({badge_src}) '
-                f'| {desc} |'
-            )
-        holdings_table = "\n".join(holding_rows)
-    else:
-        holdings_table = (
-            f'| [**`[your-featured-repo]`**](https://github.com/{gh["username"]}?tab=repositories) '
-            f'| `—` '
-            f'| `★ 0` '
-            f'| ![IN DEVELOPMENT](./assets/badges/in-dev.svg) '
-            f'| No public repositories detected yet for `@{gh["username"]}`. Push a repo or run the GitHub Action to populate holdings automatically. |'
-        )
+    repo_links = (
+        " · ".join(f"[{r['name']}]({r['url']})" for r in repos)
+        if repos
+        else f"[View Repositories](https://github.com/{gh['username']}?tab=repositories)"
+    )
 
     contact = cfg.get("contact", {})
-    gh_url = contact.get("github") or f"https://github.com/{gh['username']}"
-    email = contact.get("email") or ""
-    linkedin = contact.get("linkedin") or ""
-    portfolio = contact.get("portfolio") or ""
-    x_url = contact.get("x_twitter") or ""
+    footer_links = [f"[GitHub]({contact.get('github') or gh['html_url']})"]
+    if not is_placeholder(contact.get("portfolio")):
+        footer_links.append(f"[Website]({contact['portfolio']})")
+    if not is_placeholder(contact.get("linkedin")):
+        footer_links.append(f"[LinkedIn]({contact['linkedin']})")
+    if not is_placeholder(contact.get("email")):
+        footer_links.append(f"[Email](mailto:{contact['email']})")
+    if not is_placeholder(contact.get("x_twitter")):
+        footer_links.append(f"[X]({contact['x_twitter']})")
 
-    contact_links = [
-        f'<a href="{esc(gh_url)}"><img src="./assets/social/github.svg" alt="GitHub" height="36" /></a>'
-    ]
-    if email:
-        contact_links.append(
-            f'<a href="mailto:{esc(email)}"><img src="./assets/social/email.svg" alt="Email" height="36" /></a>'
-        )
-    if linkedin:
-        contact_links.append(
-            f'<a href="{esc(linkedin)}"><img src="./assets/social/linkedin.svg" alt="LinkedIn" height="36" /></a>'
-        )
-    if portfolio:
-        contact_links.append(
-            f'<a href="{esc(portfolio)}"><img src="./assets/social/portfolio.svg" alt="Portfolio" height="36" /></a>'
-        )
-    if x_url:
-        contact_links.append(
-            f'<a href="{esc(x_url)}"><img src="./assets/social/x.svg" alt="X / Social" height="36" /></a>'
-        )
+    footer_row = " · ".join(footer_links)
 
-    contact_block = "\n  ".join(contact_links)
+    return f'''<img src="./assets/hero-ticker.svg" alt="{esc(cfg.get("ticker_symbol", "$R4ZOR404"))} Stock Ticker" width="100%" />
 
-    return f'''<div align="center">
+<sub>Not financial advice: the price is my contributions in the last 30 days.</sub>
 
-<a href="https://github.com/{esc(gh["username"])}">
-  <img src="./assets/profile-banner.svg" alt="{esc(cfg.get("ticker_symbol", "$RAZOR404"))} Profile Banner" width="100%" />
-</a>
+<img src="./assets/company-profile.svg" alt="Company Profile" width="100%" />
 
-<br/>
+<img src="./assets/holdings.svg" alt="Holdings" width="100%" />
 
-<img src="./assets/stock-chart.svg" alt="26-Week GitHub Activity Candlestick Chart" width="100%" />
+{repo_links}
 
-<br/>
+<img src="./assets/tech-stack.svg" alt="Sector Allocation" width="100%" />
 
-<img src="./assets/ticker.svg" alt="Live GitHub Ticker Tape" width="100%" />
+<img src="./assets/contribution.svg" alt="Volume · 26 Weeks" width="100%" />
 
-<br/>
+{footer_row}
 
-<img src="./assets/company-profile.svg" alt="Developer Company Profile" width="100%" />
-
-</div>
-
-<br/>
-
-### `▲ HOLDINGS · FEATURED PROJECTS`
-
-| PROJECT | TECHNOLOGY | STARS | STATUS | DESCRIPTION |
-| :--- | :---: | :---: | :---: | :--- |
-{holdings_table}
-
-<br/>
-
-<div align="center">
-
-<img src="./assets/tech-stack.svg" alt="Sector Allocation - Tech Stack" width="100%" />
-
-<br/>
-
-<img src="./assets/contribution.svg" alt="26-Week Contribution Activity Heatmap" width="100%" />
-
-<br/>
-
-### `▲ CONNECT WITH ME`
-
-<p align="center">
-  {contact_block}
-</p>
-
-<br/>
-
-<sub>Auto-updated via <a href="./.github/workflows/update-dashboard.yml">GitHub Actions</a> · Data sourced live from GitHub for <strong>@{esc(gh["username"])}</strong></sub>
-
-</div>
+<sub>Stock Ticker · @{esc(gh["username"])} · Auto-updated via <a href="./.github/workflows/update-dashboard.yml">GitHub Actions</a></sub>
 '''
 
 
 def main() -> None:
     """Entry point: gather GitHub data, render SVGs, and write README.md."""
     cfg = load_config()
-    username = os.environ.get("GH_USERNAME") or cfg.get("github_username") or "Razor404"
+    username = os.environ.get("GH_USERNAME") or cfg.get("github_username") or "R4ZOR404"
     gh = collect_github_data(username)
     avatar_uri = get_avatar_data_uri(gh.get("avatar_url"))
     market = build_weekly_candles(gh["days"])
 
     ASSETS_DIR.mkdir(parents=True, exist_ok=True)
-    (ASSETS_DIR / "profile-banner.svg").write_text(
-        build_profile_banner_svg(cfg, gh, market, avatar_uri), encoding="utf-8"
-    )
-    (ASSETS_DIR / "stock-chart.svg").write_text(
-        build_stock_chart_svg(gh, market), encoding="utf-8"
-    )
-    (ASSETS_DIR / "ticker.svg").write_text(
-        build_ticker_svg(cfg, gh), encoding="utf-8"
+    # Remove legacy unused SVGs from earlier layout if present
+    for legacy in ["profile-banner.svg", "stock-chart.svg", "ticker.svg"]:
+        legacy_path = ASSETS_DIR / legacy
+        if legacy_path.exists():
+            legacy_path.unlink()
+
+    (ASSETS_DIR / "hero-ticker.svg").write_text(
+        build_hero_ticker_svg(cfg, gh, market, avatar_uri), encoding="utf-8"
     )
     (ASSETS_DIR / "company-profile.svg").write_text(
         build_company_profile_svg(cfg, gh, avatar_uri), encoding="utf-8"
+    )
+    (ASSETS_DIR / "holdings.svg").write_text(
+        build_holdings_svg(gh), encoding="utf-8"
     )
     (ASSETS_DIR / "tech-stack.svg").write_text(
         build_tech_stack_svg(cfg, gh), encoding="utf-8"
@@ -1254,11 +1017,9 @@ def main() -> None:
     (ASSETS_DIR / "contribution.svg").write_text(
         build_contribution_svg(gh), encoding="utf-8"
     )
-    build_social_buttons()
-    build_status_badges()
 
     (ROOT / "README.md").write_text(build_readme(cfg, gh), encoding="utf-8")
-    print(f"Generated dashboard for @{gh['username']} (repos={gh['public_repos']}, contribs_1y={gh['total_contributions']})")
+    print(f"Generated reference-matched dashboard for @{gh['username']} (repos={gh['public_repos']}, contribs_1y={gh['total_contributions']})")
 
 
 if __name__ == "__main__":
