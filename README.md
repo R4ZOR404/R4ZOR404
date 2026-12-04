@@ -24,7 +24,7 @@
 
 | PROJECT | TECHNOLOGY | STARS | STATUS | DESCRIPTION |
 | :--- | :---: | :---: | :---: | :--- |
-| [**`R4ZOR404`**](https://github.com/R4ZOR404/R4ZOR404) | `Other` | `★ 0` | ![ACTIVE](./assets/badges/active.svg) | profil |
+| [**`R4ZOR404`**](https://github.com/R4ZOR404/R4ZOR404) | `Python` | `★ 0` | ![ACTIVE](./assets/badges/active.svg) | profil |
 | [**`login`**](https://github.com/R4ZOR404/login) | `Other` | `★ 0` | ![IN DEVELOPMENT](./assets/badges/in-dev.svg) | No description provided. |
 | [**`VELTRIX-TRADING`**](https://github.com/R4ZOR404/VELTRIX-TRADING) | `Python` | `★ 0` | ![IN DEVELOPMENT](./assets/badges/in-dev.svg) | No description provided. |
 
