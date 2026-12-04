@@ -1,0 +1,60 @@
+{
+  "github_username": "Razor404",
+  "ticker_symbol": "$RAZOR404",
+  "display_name": "Razor404",
+  "role": "[Developer Role]",
+  "location": "[City, Country]",
+  "status": "BUILDING",
+  "sector_badge": "SOFTWARE ENGINEERING",
+  "headline": "Building scalable systems, clean interfaces & developer tools.",
+  "bio": "Focused on modern web architecture, backend APIs, and automation.",
+  "company_profile": {
+    "introduction": "Software developer passionate about crafting reliable, high-performance applications and clean developer experiences.",
+    "interests": "Web Architecture, System Design, Developer Tooling, Automation",
+    "learning_journey": "[Currently exploring: e.g. Distributed Systems, TypeScript, Cloud Native]",
+    "goals": "[Developer goal: e.g. Shipping open-source tools and contributing to impactful software]",
+    "motto": "\"Ship clean code, measure everything, iterate continuously.\""
+  },
+  "tech_stack": {
+    "use_github_languages_when_available": true,
+    "categories": [
+      {
+        "name": "Frontend Development",
+        "items": "HTML5, CSS3, JavaScript, TypeScript, React / Next.js",
+        "color": "#3182CE",
+        "percentage": null
+      },
+      {
+        "name": "Backend Development",
+        "items": "Node.js, Python, REST APIs, Auth & Security",
+        "color": "#2ECC71",
+        "percentage": null
+      },
+      {
+        "name": "Database",
+        "items": "PostgreSQL, MySQL, MongoDB, Redis",
+        "color": "#F1D75B",
+        "percentage": null
+      },
+      {
+        "name": "Programming Languages",
+        "items": "TypeScript, Python, JavaScript, SQL",
+        "color": "#A371F7",
+        "percentage": null
+      },
+      {
+        "name": "Tools & Frameworks",
+        "items": "Git, GitHub Actions, Docker, VS Code",
+        "color": "#FF5252",
+        "percentage": null
+      }
+    ]
+  },
+  "contact": {
+    "github": "https://github.com/Razor404",
+    "email": "r4zor.404@gmail.com",
+    "linkedin": "https://linkedin.com/in/your-username",
+    "portfolio": "https://your-portfolio.dev",
+    "x_twitter": "https://x.com/R4Z0R404"
+  }
+}

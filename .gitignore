@@ -1,0 +1,4 @@
+__pycache__/
+*.py[cod]
+contrib_raw.html
+.DS_Store

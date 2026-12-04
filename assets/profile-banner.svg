@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 208" width="100%" role="img" aria-label="$RAZOR404 Stock Profile Header">
+  <defs>
+    <clipPath id="avatarClip">
+      <circle cx="67" cy="99" r="39"/>
+    </clipPath>
+    <filter id="greenGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2.5" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <style>
+      @keyframes pulseDot {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.35; }
+      }
+      @keyframes blinkCursor {
+        0%, 49% { opacity: 1; }
+        50%, 100% { opacity: 0; }
+      }
+      .pulse { animation: pulseDot 2.2s ease-in-out infinite; }
+      .cursor { animation: blinkCursor 1.1s steps(1, end) infinite; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="898" height="206" rx="14" fill="#0D1117" stroke="#252D38" stroke-width="1.2"/>
+  <path d="M1 15 A14 14 0 0 1 15 1 H885 A14 14 0 0 1 899 15 V36 H1 Z" fill="#111820"/>
+  <line x1="1" y1="36" x2="899" y2="36" stroke="#252D38" stroke-width="1"/>
+
+  <circle cx="22" cy="18.5" r="5" fill="#FF5F56"/>
+  <circle cx="40" cy="18.5" r="5" fill="#FFBD2E"/>
+  <circle cx="58" cy="18.5" r="5" fill="#27C93F"/>
+  <text x="450" y="22" text-anchor="middle" fill="#8B949E" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" letter-spacing="1">GITHUB TRADING TERMINAL  ·  @RAZOR404  ·  PROFILE OVERVIEW</text>
+  <circle cx="826" cy="18.5" r="4" fill="#2ECC71" filter="url(#greenGlow)" class="pulse"/>
+  <text x="838" y="22" fill="#2ECC71" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5" font-weight="700">ONLINE</text>
+
+  <image href="data:image/png;base64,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" x="28" y="60" width="78" height="78" clip-path="url(#avatarClip)" preserveAspectRatio="xMidYMid slice"/>
+  <circle cx="67" cy="99" r="39" fill="none" stroke="#2ECC71" stroke-width="2.2"/>
+  <circle cx="96" cy="128" r="6" fill="#0D1117"/>
+  <circle cx="96" cy="128" r="4" fill="#2ECC71" filter="url(#greenGlow)" class="pulse"/>
+
+  <text x="126" y="83" fill="#E6EDF3" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="25" font-weight="800" letter-spacing="-0.4">$RAZOR404</text>
+
+  <rect x="277" y="62" width="186" height="24" rx="12" fill="#132238" stroke="#26456E" stroke-width="1"/>
+  <text x="370.0" y="78" text-anchor="middle" fill="#63B3ED" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="0.6">SECTOR · SOFTWARE ENGINEERING</text>
+
+  <rect x="473" y="62" width="92" height="24" rx="12" fill="#0F291E" stroke="#1E5C3E" stroke-width="1"/>
+  <circle cx="487" cy="74" r="3.5" fill="#2ECC71" class="pulse"/>
+  <text x="497" y="78" fill="#2ECC71" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" font-weight="700" letter-spacing="0.6">BUILDING</text>
+
+  <text x="126" y="109" fill="#E6EDF3" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600">Razor404 · [Developer Role] · [City, Country]</text>
+
+  <text x="126" y="138" fill="#2ECC71" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12.5" font-weight="700">&gt;_ <tspan fill="#C9D1D9" font-weight="400">Building scalable systems, clean interfaces &amp; develop...</tspan><tspan fill="#2ECC71" class="cursor">_</tspan></text>
+
+  <rect x="126" y="158" width="90" height="22" rx="6" fill="#151D28" stroke="#252D38" stroke-width="1"/><text x="171.0" y="173" text-anchor="middle" fill="#8B949E" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">TypeScript</text><rect x="224" y="158" width="62" height="22" rx="6" fill="#151D28" stroke="#252D38" stroke-width="1"/><text x="255.0" y="173" text-anchor="middle" fill="#8B949E" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">Python</text><rect x="294" y="158" width="69" height="22" rx="6" fill="#151D28" stroke="#252D38" stroke-width="1"/><text x="328.5" y="173" text-anchor="middle" fill="#8B949E" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">Node.js</text><rect x="371" y="158" width="83" height="22" rx="6" fill="#151D28" stroke="#252D38" stroke-width="1"/><text x="412.5" y="173" text-anchor="middle" fill="#8B949E" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">REST APIs</text><rect x="462" y="158" width="62" height="22" rx="6" fill="#151D28" stroke="#252D38" stroke-width="1"/><text x="493.0" y="173" text-anchor="middle" fill="#8B949E" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10.5">Git</text>
+
+  <line x1="704" y1="56" x2="704" y2="184" stroke="#252D38" stroke-width="1"/>
+  <text x="872" y="72" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10" letter-spacing="0.8">30D ACTIVITY INDEX</text>
+  <text x="872" y="108" text-anchor="end" fill="#E6EDF3" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="30" font-weight="800">0.00</text>
+  <text x="872" y="131" text-anchor="end" fill="#8B949E" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="600">— 0.0% · 4 weeks</text>
+  <text x="872" y="173" text-anchor="end" fill="#586069" font-family="'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="10">REPOS: 0  ·  FOLLOWERS: 0</text>
+</svg>
