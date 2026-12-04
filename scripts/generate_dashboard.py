@@ -710,7 +710,8 @@ def is_placeholder(value: str | None) -> bool:
     if not value:
         return True
     v = value.strip()
-    return (v.startswith("[") and v.endswith("]")) or "your-username" in v or "your-portfolio" in v
+    defaults = {"[City, Country]", "[Developer Role]"}
+    return v in defaults or "your-username" in v or "your-portfolio" in v
 
 
 def build_company_profile_svg(cfg: dict[str, Any], gh: dict[str, Any], avatar_uri: str) -> str:
