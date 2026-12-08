@@ -6,7 +6,7 @@
 
 <img src="./assets/holdings.svg" alt="Holdings" width="100%" />
 
-[R4ZOR404](https://github.com/R4ZOR404/R4ZOR404) · [VELTRIX-TRADING](https://github.com/R4ZOR404/VELTRIX-TRADING)
+[LINKGUARD](https://github.com/R4ZOR404/LINKGUARD) · [R4ZOR404](https://github.com/R4ZOR404/R4ZOR404) · [VELTRIX-TRADING](https://github.com/R4ZOR404/VELTRIX-TRADING)
 
 <img src="./assets/tech-stack.svg" alt="Sector Allocation" width="100%" />
 
